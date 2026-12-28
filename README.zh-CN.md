@@ -84,7 +84,7 @@ sshkeep selftest                    本地 bash 自检，不开 ssh
 **npm**（linux / macOS，x64 或 arm64；包内自带静态二进制，Node 只负责启动）：
 
 ```bash
-npm install -g sshkeep
+npm install -g @cassius0924/sshkeep
 ```
 
 **GitHub Releases 预编译二进制**：

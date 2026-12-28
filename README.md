@@ -84,7 +84,7 @@ sshkeep selftest                   local bash self-check, no ssh involved
 **npm** (linux / macOS, x64 or arm64 — the package bundles the static binary; Node only runs a thin launcher):
 
 ```bash
-npm install -g sshkeep
+npm install -g @cassius0924/sshkeep
 ```
 
 **Prebuilt binary** from [GitHub Releases](https://github.com/Cassius0924/sshkeep/releases):

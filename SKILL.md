@@ -10,7 +10,7 @@ description: Use when 要在同一台机器（尤其远程主机）上连跑多�
 ## Install (if `sshkeep` is not on PATH yet)
 
 ```bash
-npm install -g sshkeep      # linux / macOS; bundles the static binary, no Python/Go needed
+npm install -g @cassius0924/sshkeep      # linux / macOS; bundles the static binary, no Python/Go needed
 ```
 
 or a prebuilt binary from https://github.com/Cassius0924/sshkeep/releases, or `go build -o sshkeep .` from source. Verify with `sshkeep selftest`.
