@@ -295,32 +295,60 @@ func send(host string, req request) response {
 	return res
 }
 
-const examples = `Examples:
-  sshkeep run mybox 'cd /tmp && echo hi'
-  sshkeep run mybox 'pwd'               # /tmp - the previous cd is still there
-  sshkeep run mybox:2 'echo second'     # parallel session, independent state
-  sshkeep run mybox 'make' -t 600       # slow command: raise the timeout (default 180s)
-  sshkeep list                          # mybox / mybox:2 alive|stale
-  sshkeep close mybox:2
+const helpText = `usage: sshkeep [-h] {run,open,close,list,selftest} ...
 
-Session id = ssh alias (Host in ~/.ssh/config); ":suffix" opens another parallel
-session on the same host; the part before ":" is the ssh target.
+sshkeep - a persistent SSH session for agents. A local daemon holds one
+"ssh -T" connection and keeps shell state (cd, exports, venv) across commands,
+so multi-step remote work is one "sshkeep run" per command instead of a chain
+of plain ssh calls. Nothing has to be installed on the remote host.
+
+Commands:
+  run <host> <cmd> [-t seconds]   run one command in the session (opens it on
+                                  first use). Prints the remote stdout+stderr
+                                  and exits with the remote command's exit code.
+                                  On timeout/connection loss: prints an error to
+                                  stderr and exits 1; the session is destroyed.
+                                  -t raises the timeout (default 180s).
+  open <host>                     open a session without running a command
+  close <host>                    close the session
+  list                            list sessions: alive | stale
+  selftest                        local bash self-check, no ssh involved
+
+Host:
+  <host> is an ssh alias from ~/.ssh/config (or any included file). Append
+  ":name" for a parallel session on the same host (e.g. box:build; each has
+  its own state). Requires key-based auth (BatchMode=yes, no password prompt)
+  and a POSIX shell (bash/sh) as the remote login shell.
+
+Examples:
+  sshkeep run box 'cd /opt/app && source venv/bin/activate'
+  sshkeep run box 'python -c "import x; print(x.__file__)"'   # cd + venv kept
+  sshkeep run box:2 'echo other session'                      # fresh state
+  sshkeep run box 'make' -t 600                               # slow command
+  sshkeep list && sshkeep close box
 
 Gotchas:
-  no tty: interactive sudo / vim do not work, use sudo -n;
-  timeout or dropped connection destroys the session (cd/env lost) and reports it,
-  the next run reopens automatically;
-  stderr is merged into stdout and line order may be interleaved;
-  idle sessions exit after 2h; background jobs need nohup or they die with the session.`
-
-const usage = `usage: sshkeep [-h] {run,open,close,list,selftest} ...
-
-sshkeep - a persistent SSH session for agents: one ssh connection runs many
-commands and keeps shell state (cd/env/venv) between them.
+  state: cd/exports/venv persist while the session lives; do NOT put "exit" in
+    a command (it closes the shell and destroys the session).
+  failure: timeout or dropped connection destroys the session (state lost); the
+    next run reopens it, so re-run your setup. Ambiguous state is never
+    reported as success.
+  output: stderr is merged into stdout and line order may interleave.
+  no tty: sudo needs -n, interactive vim/less do not work.
+  background jobs need nohup, otherwise they die with the session.
+  idle sessions exit after 2h; state dir ~/.sshkeep/ (sockets, per-session logs).
 `
 
+var subHelp = map[string]string{
+	"run":      "usage: sshkeep run <host> <cmd> [-t seconds]\n\nRuns <cmd> in the persistent session for <host> (opens it on first use).\nPrints remote stdout+stderr; exits with the remote exit code.\nErrors (timeout, lost connection) go to stderr with exit code 1.\nUse \":name\" on the host for a parallel session. Default timeout 180s.\n",
+	"open":     "usage: sshkeep open <host>\n\nOpens the session without running a command.\n",
+	"close":    "usage: sshkeep close <host>\n\nCloses the session and kills its ssh connection (state is lost).\n",
+	"list":     "usage: sshkeep list\n\nLists sessions and whether they are alive or stale.\n",
+	"selftest": "usage: sshkeep selftest\n\nRuns a local bash self-check without touching ssh.\n",
+}
+
 func help() {
-	fmt.Print(usage + "\n" + examples + "\n")
+	fmt.Print(helpText)
 }
 
 func die(format string, a ...any) {
@@ -336,6 +364,10 @@ func main() {
 	}
 	op := args[0]
 	rest := args[1:]
+	if h, ok := subHelp[op]; ok && len(rest) > 0 && (rest[0] == "-h" || rest[0] == "--help") {
+		fmt.Print(h)
+		return
+	}
 	switch op {
 	case "run":
 		if len(rest) < 2 {

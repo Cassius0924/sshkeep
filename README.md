@@ -1,8 +1,10 @@
 **English** | [简体中文](README.zh-CN.md)
 
+![npm](https://img.shields.io/npm/v/@cassius0924/sshkeep.svg) ![license](https://img.shields.io/badge/license-MIT-blue.svg) ![platform](https://img.shields.io/badge/platform-linux%20%7C%20macOS-lightgrey)
+
 # sshkeep — a persistent SSH session for agents
 
-A single static binary with no runtime dependencies: a local daemon holds one `ssh -T` connection, and every command is written to its stdin and framed by a random end marker carrying the exit code. Shell state — `cd`, exports, an activated venv — survives between commands.
+A local daemon holds one `ssh -T` connection to the remote host; every command runs in that same live shell and returns its output plus the remote exit code. Shell state — `cd`, exports, an activated venv — survives between commands. One static binary, no runtime dependencies.
 
 ```bash
 sshkeep run mybox 'cd /opt/app && source venv/bin/activate'
@@ -10,6 +12,10 @@ sshkeep run mybox 'python -c "import x; print(x.__file__)"'   # still /opt/app, 
 ```
 
 **Nothing to install on the remote host**: no tmux, no helper script, no root.
+
+> [!TIP]
+> **Using an AI agent?** Paste this prompt:
+> `Install sshkeep from https://github.com/Cassius0924/sshkeep (npm install -g @cassius0924/sshkeep), then load its skill from https://raw.githubusercontent.com/Cassius0924/sshkeep/main/SKILL.md and use sshkeep run for every multi-step remote shell task.`
 
 ## Why
 
@@ -20,24 +26,6 @@ Agent command interfaces usually spawn a fresh process per command:
 - remote `tmux` / `shpool` keep state, but require software on the remote, need a PTY, and make output/exit-code extraction messy.
 
 `sshkeep` does one thing: turn "one live remote shell" into an object you can call repeatedly, where each call returns `{output, exit code}`.
-
-## How it works
-
-```
-sshkeep run ──unix socket──▶ sshkeep _serve (local daemon) ──stdin/stdout──▶ ssh -T host ──▶ bash
-```
-
-Each command:
-
-```bash
-{
-  <your command>
-}
-__sshkeep_rc=$?
-printf '\n__SSHKEEP_<random tag>:END:%s\n' "$__sshkeep_rc"
-```
-
-The client waits for the marker line: everything before it is output, the number after it is the exit code. If the marker is lost (unclosed quote / hang / dropped connection) the session is destroyed and an error is returned, and the next `run` reopens automatically — stale shell state is never reported as success.
 
 ## How it compares
 

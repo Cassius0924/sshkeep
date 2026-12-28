@@ -1,8 +1,10 @@
 [English](README.md) | **简体中文**
 
+![npm](https://img.shields.io/npm/v/@cassius0924/sshkeep.svg) ![license](https://img.shields.io/badge/license-MIT-blue.svg) ![platform](https://img.shields.io/badge/platform-linux%20%7C%20macOS-lightgrey)
+
 # sshkeep — 给 agent 用的常驻 SSH 会话
 
-单个静态二进制、零运行时依赖：本地起一个 daemon 持着一条 `ssh -T`，之后每条命令写进它的 stdin，靠随机界标切出输出和退出码。`cd` / `export` / `source venv` 这些 shell 状态跨命令保留。
+本地起一个 daemon 持着一条 `ssh -T`，之后每条命令都跑在同一个活着的 shell 里，返回输出和远端退出码。`cd` / `export` / `source venv` 这些 shell 状态跨命令保留。单个静态二进制，零运行时依赖。
 
 ```bash
 sshkeep run mybox 'cd /opt/app && source venv/bin/activate'
@@ -10,6 +12,10 @@ sshkeep run mybox 'python -c "import x; print(x.__file__)"'   # 还在 /opt/app�
 ```
 
 **远端什么都不用装**：不用 tmux、不用 helper、不要 root。
+
+> [!TIP]
+> **想让 agent 自己装？** 把这句话贴给它：
+> `安装 sshkeep：https://github.com/Cassius0924/sshkeep（npm install -g @cassius0924/sshkeep），把 https://raw.githubusercontent.com/Cassius0924/sshkeep/main/SKILL.md 装进你的 skills，之后所有多步远程 shell 操作都用 sshkeep run。`
 
 ## 为什么
 
@@ -20,24 +26,6 @@ sshkeep run mybox 'python -c "import x; print(x.__file__)"'   # 还在 /opt/app�
 - 用远端 `tmux`/`shpool` 能保住状态，但要在远端装东西、走 PTY、输出和退出码不好取（边界难判断，stderr 混流）。
 
 `sshkeep` 只做一件事：把"一条活着的远端 shell"变成一个可以反复调用的对象，每条命令返回 `{output, exit code}`。
-
-## 原理
-
-```
-sshkeep run ──unix socket──▶ sshkeep _serve (本地 daemon) ──stdin/stdout──▶ ssh -T host ──▶ bash
-```
-
-每条命令：
-
-```bash
-{
-  <你的命令>
-}
-__sshkeep_rc=$?
-printf '\n__SSHKEEP_<随机tag>:END:%s\n' "$__sshkeep_rc"
-```
-
-客户端等到界标行出现，前面是输出、后面是退出码。界标丢了（未闭合引号 / 卡死 / 连接断）就销毁会话并报错，下次 `run` 自动重开 —— 不会把脏状态当成功返回。
 
 ## 对比
 
