@@ -1,6 +1,6 @@
 {
   "name": "@cassius0924/sshkeep",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Persistent SSH session for agents: one ssh connection, shell state kept across commands. Single static binary, zero remote install.",
   "license": "MIT",
   "repository": {
