@@ -1,0 +1,54 @@
+{
+  "host": "host-c",
+  "runs": 3,
+  "steps": [
+    "seq 1 5000 > data.txt",
+    "wc -l < $APP/data.txt",
+    "grep -c 7 data.txt || true",
+    "mkdir -p out && mv data.txt out/",
+    "ls out",
+    "echo ok > out/status",
+    "cat out/status",
+    "du -k out",
+    "pwd",
+    "rm -rf /tmp/sshkeep-bench"
+  ],
+  "handshake_median": 0.015,
+  "ssh": {
+    "per_step": [
+      0.015,
+      0.015,
+      0.015,
+      0.015,
+      0.015,
+      0.015,
+      0.015,
+      0.015,
+      0.015,
+      0.015
+    ],
+    "total_median": 0.15,
+    "cmd_bytes": 891
+  },
+  "sshkeep": {
+    "per_step": [
+      0.009,
+      0.009,
+      0.008,
+      0.009,
+      0.009,
+      0.006,
+      0.009,
+      0.008,
+      0.007,
+      0.007
+    ],
+    "total_median": 0.083,
+    "cmd_bytes": 297
+  },
+  "oneshot": {
+    "total_median": 0.015,
+    "cmd_bytes": 308
+  },
+  "network": "private LAN"
+}

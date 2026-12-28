@@ -46,10 +46,11 @@ def chart_total(hosts):
             bx = start + mi * (bw + 8)
             by = y(v)
             s.append(f'<rect x="{bx:.1f}" y="{by:.1f}" width="{bw:.1f}" height="{PAD_T+ph-by:.1f}" rx="4" fill="{col}"/>')
-            s.append(f'<text x="{bx+bw/2:.1f}" y="{by-7:.1f}" text-anchor="middle" font-size="12.5" font-weight="600" fill="#111827">{v:.2f}s</text>')
+            lab = f"{v:.2f}" if v < 1 else f"{v:.2f}s"
+            s.append(f'<text x="{bx+bw/2:.1f}" y="{by-7:.1f}" text-anchor="middle" font-size="11" font-weight="600" fill="#111827">{lab}</text>')
         sp = r["ssh"]["total_median"] / r["sshkeep"]["total_median"]
         s.append(f'<text x="{gx:.1f}" y="{PAD_T+ph+22:.1f}" text-anchor="middle" font-size="13" font-weight="600" fill="#111827">{esc(r["host"])}</text>')
-        s.append(f'<text x="{gx:.1f}" y="{PAD_T+ph+39:.1f}" text-anchor="middle" font-size="11.5" fill="#6b7280">handshake {r["handshake_median"]:.2f}s · {sp:.1f}× faster</text>')
+        s.append(f'<text x="{gx:.1f}" y="{PAD_T+ph+39:.1f}" text-anchor="middle" font-size="10.5" fill="#6b7280">{r["handshake_median"]:.2f}s · {sp:.1f}× faster</text>')
     # legend
     lx = PAD_L
     for k, lab, col in modes:
@@ -82,7 +83,7 @@ def chart_cumulative(hosts):
     for i in range(0, n + 1, 2):
         s.append(f'<text x="{x(i):.1f}" y="{PAD_T+ph+20:.1f}" text-anchor="middle" font-size="12" fill="#6b7280">{i}</text>')
     s.append(f'<text x="{PAD_L+pw/2:.1f}" y="{H-26}" text-anchor="middle" font-size="12" fill="#6b7280">step (0 = session ready)</text>')
-    host_col = {"host-a": "#2563eb", "host-b": "#f97316"}
+    host_col = {"host-a": "#2563eb", "host-b": "#f97316", "host-c": "#16a34a", "host-d": "#9333ea"}
     for r in hosts:
         col = host_col.get(r["host"], "#374151")
         for k, dash, w, lw in (("ssh", 'stroke-dasharray="2 5"', 1.8, 3.5), ("sshkeep", "", 3.2, 2.5)):
@@ -92,12 +93,10 @@ def chart_cumulative(hosts):
                 pts.append((x(i), y(acc)))
             d = " ".join(("M" if j == 0 else "L") + f"{px:.1f} {py:.1f}" for j, (px, py) in enumerate(pts))
             s.append(f'<path d="{d}" fill="none" stroke="{col}" stroke-width="{w}" stroke-linecap="round" stroke-linejoin="round" {dash}/>')
-            lx, ly = pts[-1]
-            s.append(f'<text x="{lx+6:.1f}" y="{ly+4:.1f}" font-size="11.5" font-weight="600" fill="{col}">{r["host"]} {acc:.2f}s</text>')
     # legend
     lx = PAD_L
     for lab, col, dash, w in (("sshkeep", "#111827", "", 3.2), ("ssh", "#111827", 'stroke-dasharray="2 5"', 1.8),
-                              ("host-a", "#2563eb", "", 3.2), ("host-b", "#f97316", "", 3.2)):
+                              ("host-a", "#2563eb", "", 3.2), ("host-b", "#f97316", "", 3.2), ("host-c", "#16a34a", "", 3.2), ("host-d", "#9333ea", "", 3.2)):
         s.append(f'<line x1="{lx}" y1="{H-19}" x2="{lx+22}" y2="{H-19}" stroke="{col}" stroke-width="{w}" stroke-linecap="round" {dash}/>')
         s.append(f'<text x="{lx+28}" y="{H-15}" font-size="11.5" fill="#374151">{lab}</text>')
         lx += 28 + len(lab) * 7 + 18
@@ -112,7 +111,7 @@ def main():
     hosts = []
     for p in sorted(glob.glob(os.path.join(HERE, "results-host-*.json"))):
         hosts.append(json.load(open(p)))
-    order = {"host-a": 0, "host-b": 1}
+    order = {"host-a": 0, "host-b": 1, "host-c": 2, "host-d": 3}
     hosts.sort(key=lambda r: order.get(r["host"], 9))
     out = os.path.abspath(a.out)
     os.makedirs(os.path.dirname(out), exist_ok=True)
@@ -128,7 +127,7 @@ h1{{font-size:26px;letter-spacing:-.4px;margin-bottom:4px}}
 .foot{{font-size:12px;color:#6b7280;margin-top:16px}}
 </style></head><body>
 <h1>ssh vs sshkeep — 10-step remote task</h1>
-<div class="sub">Benchmark client: one server · targets: host-a (public internet) &amp; host-b (private VPN) · 10 dependent steps (cwd + env) · median of 3 runs · setup excluded (1 call each)</div>
+<div class="sub">10 dependent steps · host-a: public internet (0.66s handshake) · host-b: VPN (1.65s) · host-c/host-d: same LAN jump (cwd + env) · median of 3 runs · setup excluded (1 call each)</div>
 <div class="grid">
   <div class="card"><h2>Total wall time</h2><div class="cap">lower is better</div>{chart_total(hosts)}</div>
   <div class="card"><h2>Cumulative time by step</h2><div class="cap">each step runs after the previous one</div>{chart_cumulative(hosts)}</div>

@@ -52,18 +52,22 @@ Existing neighbours (a 2026 wave): `opencode-ssh-session` (OpenCode plugin, same
 
 ## Benchmark: raw ssh vs sshkeep (same 10-step task)
 
-Task: `cd` into a directory → set an env var → generate 5,000 lines → `wc` / `grep` / `mv` / `ls` / `echo` / `cat` / `du` / `pwd` / cleanup — 10 steps where each relies on the previous `cwd` and `$APP`. Same machines, same day, median of 3 runs; script in [`bench/bench.py`](bench/bench.py), raw data in `bench/results-host-*.json`.
+Task: `cd` into a directory → set an env var → generate 5,000 lines → `wc` / `grep` / `mv` / `ls` / `echo` / `cat` / `du` / `pwd` / cleanup — 10 steps where each relies on the previous `cwd` and `$APP`. Four host/network paths: two from one server (public internet, VPN), two inside a single private LAN. Median of 3 runs; script in [`bench/bench.py`](bench/bench.py), raw data in `bench/results-host-*.json`.
 
 Raw ssh makes one connection per step (the agent must restate `cd ... && export APP=... &&` every time); sshkeep opens the session in the setup call (before timing) and then sends commands as-is:
 
 ![benchmark](docs/bench.png)
 
-| Host (same client, same day) | Handshake | raw ssh × 10 steps | sshkeep × 10 steps | Speedup | Command bytes sent by the agent |
+| Host (network) | Handshake | raw ssh × 10 steps | sshkeep × 10 steps | Speedup | Command bytes sent by the agent |
 |---|---|---|---|---|---|
-| `host-a` (public internet) | 0.66s | **6.68s** (0.67s/step) | **1.01s** (0.10s/step) | 6.6× | 891 → 297 (−67%) |
-| `host-b` (private VPN) | 1.65s | **14.91s** (1.49s/step) | **1.67s** (0.17s/step) | 8.9× | 891 → 297 (−67%) |
+| `host-a` (public internet, client on a server) | 0.66s | **6.68s** (0.67s/step) | **1.01s** (0.10s/step) | 6.6× | 891 → 297 (−67%) |
+| `host-b` (private VPN, same client) | 1.65s | **14.91s** (1.49s/step) | **1.67s** (0.17s/step) | 8.9× | 891 → 297 (−67%) |
+| `host-c` (same private LAN: Linux client → Windows/WSL target) | 0.02s | **0.15s** (0.015s/step) | **0.08s** (0.008s/step) | 1.8× | 891 → 297 (−67%) |
+| `host-d` (same private LAN: Windows/WSL client → Linux target) | 0.24s | **2.47s** (0.25s/step) | **0.05s** (0.005s/step) | 53.7× | 891 → 297 (−67%) |
 
-Honest caveat: if the agent chains all 10 steps into **one `ssh` call with `&&`**, the total is 0.71s (host-a) / 1.44s (host-b) — about the same as sshkeep. But then a failure mid-chain stops the whole string (you can't tell which step, and you only get the last exit code), you can't see per-step output, you can't correct interactively, and long chains are quote-bomb-prone. sshkeep is the price of **step-by-step execution with per-step exit codes**.
+Notes on the LAN rows: both directions run inside one private LAN with the benchmark client living next to the target; the Windows side drives bash through WSL (sshd's default PowerShell does not run the POSIX task or the sshkeep end-marker).
+
+Honest caveat: if the agent chains all 10 steps into **one `ssh` call with `&&`**, the total is 0.71s (host-a), 1.44s (host-b), 0.015s (host-c), 0.28s (host-d) — as fast or faster than sshkeep. That is expected: on a LAN the handshake is only 15–240ms, and even on the slow links a single `ssh` avoids the per-call process spawn and unix-socket round-trip. But chaining loses everything sshkeep exists for: a failure mid-chain stops the string (you can't tell which step, and you only get the last exit code), no per-step output, no interactive correction, and long chains are quote-bomb-prone. sshkeep is the price of **step-by-step execution with per-step exit codes and persistent shell state**.
 
 ## Usage
 
